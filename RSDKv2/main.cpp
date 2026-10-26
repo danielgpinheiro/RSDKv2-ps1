@@ -141,7 +141,7 @@ class RSDKv2PS1App final : public psyqo::Application {
 #endif
 
 #if PS1_TEST
-        PS1TestInit(); // TEST.SEL: the scenario (docs/45)
+        PS1TestInit(); // TEST.SEL: the scenario (docs/regression/45)
         if (PS1TestBootStage()) { // as BOOT=SSZ above: manual copies (the libc strcpy may be a stub)
             const char *f = PS1TestBootFolder(), *id = PS1TestBootId();
             int b = 0;

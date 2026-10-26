@@ -675,7 +675,7 @@ static void PS1ChainTileQuad(int x, int y, int w, int h, int pageX, int pageY, i
     PS1ChainQuad(quad);
 }
 
-// Flipped tiles as flip rectangles (docs/43 G3, NX-041; PS1FlipRectsLive): PS1DrawTilePiece records a band's flipped
+// Flipped tiles as flip rectangles (docs/perf/43 G3, NX-041; PS1FlipRectsLive): PS1DrawTilePiece records a band's flipped
 // tiles (screen x, image word | key << 16, key = page * 3 + dir - 1; the band's hot loop is untouched) and
 // PS1DrawTileBand chains them at its end, grouped by page and direction: one texpage with GP0(E1h) bit 12 (X) / 13 (Y)
 // each, then raw 16x16 sprites (or a partial band's sized sprites) from the tile's last texel column u + 15 / row
@@ -3013,7 +3013,7 @@ static void PS1ScaledPiece(GFXSurface *surf, const PS1AtlasCluster *cl, int texP
         int lo = uBase + width - b; // the lowest texel drawn
         if (unit && !surf->vramDirect15 && !s_ps1QuadMaskMode && PS1FlipRectsLive()) {
             int tu, tv;
-            if (PS1FlipRectTex(lo, vBase + ta, b - a, tb - ta, true, false, &tu, &tv)) { // flip rectangle (docs/43 G3)
+            if (PS1FlipRectTex(lo, vBase + ta, b - a, tb - ta, true, false, &tu, &tv)) { // flip rectangle (docs/perf/43 G3)
                 psyqo::PrimPieces::TPageAttr attr = PS1ClusterTPage(cl);
                 uint16_t raw;
                 memcpy(&raw, &attr, 2);

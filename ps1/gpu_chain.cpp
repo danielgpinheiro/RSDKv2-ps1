@@ -14,7 +14,7 @@
 #include <psyqo/primitives/misc.hh>
 
 // Arena per frame parity: 24 KB each (sized from the measured high-water mark, see
-// docs/20). A frame's arena is being DMA'd while the next frame builds in the other one.
+// docs/ports/nexus/20). A frame's arena is being DMA'd while the next frame builds in the other one.
 #define PS1_CHAIN_ARENA_WORDS (24 * 1024 / 4)
 // Every chained fragment is kept <= 14 words (psyqo GPU::c_chainThreshold / 4). psyqo links
 // bigger fragments with bit 23 set so the linked-list DMA stops, then its DMA IRQ reads DMA2
@@ -234,7 +234,7 @@ void PS1ChainTPage(psyqo::PrimPieces::TPageAttr attr) {
 
 void PS1ChainInvalidateTPage() { s_tpageValid = false; }
 
-// docs/43 G3: the frame chained a texpage with flip bits (flip rectangles, RSDKv2/Drawing.cpp sets g_ps1FlipFrameUsed);
+// docs/perf/43 G3: the frame chained a texpage with flip bits (flip rectangles, RSDKv2/Drawing.cpp sets g_ps1FlipFrameUsed);
 // textured quads don't change them, so the frame ends with one without them for whatever draws after it (loading icon,
 // FMV)
 static void PS1ChainClearFlip() {

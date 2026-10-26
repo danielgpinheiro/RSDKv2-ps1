@@ -48,7 +48,7 @@ uint32_t PS1HblanksSince(uint32_t t0) { return (PS1Hblanks() - t0) & 0xffff; }
 
 static FILE *s_str = nullptr;
 
-// All FMV buffers live on the heap only while a video is open (docs/26 B1): ~235 KB that
+// All FMV buffers live on the heap only while a video is open (docs/history/26 B1): ~235 KB that
 // the game doesn't carry after the intro. Allocated largest-first to limit fragmentation.
 static uint16_t   *s_video    = nullptr; // decoded 15bpp BGR555 frame (80 KB)
 static uint8_t    *s_ring     = nullptr; // CD read-ahead ring (40 KB)
@@ -247,7 +247,7 @@ static int fetchFrame() {
 volatile uint32_t g_ps1VideoSyncFail    = 0; // MDEC waits that timed out
 volatile uint32_t g_ps1VideoCdDeferred  = 0; // CD IRQs held back until an MDEC-out DMA finished
 
-// ---- MDEC modes (the Sonic CD PSone tests, docs/28 appendix 12) ----------------------------------
+// ---- MDEC modes (the Sonic CD PSone tests, docs/ports/sonic-cd/28 appendix 12) ----------------------------------
 // On a PSone the MDEC-out DMA never finished (black video, CPU starved behind it) and the hybrid mode
 // stayed black too; the CPU driving the MDEC (PIO) played perfectly. So PIO is the default: the CPU
 // writes the RLE words and reads the pixels (ps1-tests' hardware-tested primitives), with hybrid (DMA0
@@ -557,7 +557,7 @@ void PS1VideoRequestFrame() {
 // Measured in the intro: game logic + chain building ~55-75 hblanks per frame, so the
 // video's share of a game frame (upload + decode, counted from PS1UpdateVideoTexture's
 // start) stops starting new slices after 170 and never lets MDEC run past 190 (262 = one
-// frame; heaviest measured intro frame at these values: see docs/20).
+// frame; heaviest measured intro frame at these values: see docs/ports/nexus/20).
 #define VLC_CHUNK_WORDS 512 // ~11-25 hblanks each
 #define WORK_BUDGET_HBL 170
 #define MDEC_LIMIT_HBL  190

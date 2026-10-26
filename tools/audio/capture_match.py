@@ -9,7 +9,7 @@ service (set g_ps1SpuDumpAddr = 0, g_ps1SpuDumpLen = 4096; next frame: dump bina
 Reference: any audio ffmpeg reads (Ogg/WAV/.xa via --xa CHANNEL for Music.xa, decoded exactly
 as the drive does with xa_adpcm.py). Files on the loose disc tree may be XOR 0xFF (handled).
 
-PCSX-Redux caveats (docs/04): under -interpreter the emulated CD runs ~20x slower than the host
+PCSX-Redux caveats (docs/hardware/04): under -interpreter the emulated CD runs ~20x slower than the host
 audio thread that drains the XA FIFO, so many captures are exact zeros ("silent") and a capture's
 timestamp can lag by up to ~0.25 s; voice captures hold only the last ~45 samples. A capture that
 has audio still identifies the track and its position (correlation > 0.9).
