@@ -14,9 +14,14 @@ RSDKv2-Decompilation (Retro Engine v2, Sonic Nexus 2008) ported to the PS1 with
   `make BOOT=SSZ` (after `touch RSDKv2/main.cpp`) forces SSZ Act 1 for the harness.
   Pad 1 (psyqo `AdvancedPad`) drives the game; tests inject input with GDB
   (`g_ps1PadTestMask`) or through the real pad path (`tools/pad.lua`, see `../docs/21` §6b).
-- `../nugget` is plain upstream; the port must not depend on nugget changes (CD streaming
-  lives in `ps1/cdrom_stream.*`, the make-rule fix is in our `Makefile`).
-- Current state + maps: `../docs/20-rsdkv2-ps1-port-state.md`. Open problems:
+- `../nugget` is plain upstream (`4b125c1b` as of 2026-10-16; the allocator comes from `psyqo/alloc.h`, `daa4c66`);
+  the port must not depend on nugget changes (CD streaming lives in `ps1/cdrom_stream.*`, the make-rule fix is in
+  our `Makefile`).
+- State: the port is done (emulator); PSone fixes `e25c71f` (`../docs/31`), never tested on a console. The disc
+  boots `NEXUS.EXE` (`87aebc3`, `tools/disc/build_disc.py` `EXE_NAME`; `../docs/29` §14).
+- Open items: the CD pending-action recovery (`../docs/40`) and the MDEC-in CHCR bit-24 wait (`../docs/41`) are not
+  ported; the harness emulator scripts below need their own instance; a real console test.
+- Current state + maps: `../docs/20-rsdkv2-ps1-port-state.md` (2026-09-24 snapshot + update block). Review history:
   `../docs/26-port-review-findings.md`. Phases: `../docs/12-rsdkv2-port-plan.md`.
 
 ## Build / run / debug (details: `../docs/21-build-and-asset-runbook.md`)
@@ -29,18 +34,25 @@ make disc                                  # mkpsxiso -> build/game.bin + build/
                                            #   left off, then tools/disc/verify_disc.py (EDC/ECC, license, files)
 make dist                                  # build/dist/SonicNexus-PS1.bin/.cue + SHA256SUMS (normal build only)
 tools/load_profile.sh ssz|natural LOG      # per-load / per-file CD request profile (--order regenerates the layout)
-timeout 60 /Applications/PCSX-Redux.app/Contents/MacOS/PCSX-Redux -run -fastboot \
-  -iso build/game.cue -exe rsdkv2.ps-exe -stdout -logfile /tmp/rsdkv2.log &
-# GDB: add -interpreter -debugger -gdb -gdb-port 3333, then
-# /opt/homebrew/bin/gdb --batch -x verify.gdb   (target remote localhost:3333; symbol-file rsdkv2.elf)
+timeout 60 /Applications/PCSX-Redux.app/Contents/MacOS/PCSX-Redux -2mb -run -fastboot -portable DIR \
+  -iso build/game.cue -exe rsdkv2.ps-exe -stdout -logfile /tmp/rsdkv2.log & PID=$!   # ... kill $PID
+# GDB: add -interpreter -debugger -gdb -gdb-port N (your instance's port), then
+# tools/gdbw --batch -x verify.gdb   (the script's exact "target remote localhost:N" goes through tools/gdbrelay.py)
 ```
+Emulator rules (2026-10-16): the stock PCSX-Redux app with the stock console (`-2mb`), on a portable settings dir and
+GDB / web ports of this port's own, muted (`SPU.Mute` in its `pcsx.json`), launched from bash scripts; `pgrep` first,
+kill only the PID you started. Nexus has no assigned instance yet: create one like `../RSDKv3-ps1/tools/redux_env.sh`
+(Sonic CD 3338, Sonic 2 3342, Sonic 1 3343 and Mania 3333 are taken). DuckStation (SCPH-101) is allowed when no other
+session runs it (never a second instance; `../docs/13`). Homebrew gdb 18.1 can't attach to PCSX-Redux directly
+("invalid remote ptid: p1.t1"): always go through `tools/gdbw`; at `detach` "Remote doesn't know how to detach" is
+expected and the rest of the `-x` script is skipped (`../docs/17`).
 
 ## Layout
 | Path | Role |
 |---|---|
 | `Makefile` | psyqo build (`TYPE=ps-exe`, `-msoft-float -lgcc`, `RAM_SIZE=2M`, includes `../nugget/psyqo/psyqo.mk`) |
 | `RSDKv2/` | Engine; PS1 code behind `#if RETRO_PLATFORM == RETRO_PS1` (Drawing.cpp, Scene.*, RetroEngine.*, Sprite.cpp, main.cpp, …) |
-| `RSDKv2/main.cpp` | `RSDKv2PS1App : psyqo::Application`, test switches, `Engine.RunFrame()` per frame |
+| `RSDKv2/main.cpp` | `RSDKv2PS1App : psyqo::Application`, `PS1_BOOT_SSZ` / `PS1_MEMCARD_TEST` (set by make), `Engine.RunFrame()` per frame |
 | `RSDKv2/Drawing.cpp` (PS1 block at the top, `DrawStageGfx`, `DrawSprite`, `DrawRotatedSprite`) | GPU renderer: CLUT, tile/sprite pages, chained prims |
 | `ps1/cdrom_fs.cpp` | ISO9660 walker + `FILE*` shim over `psyqo::CDRomDevice` (directory-sector cache, resident small files, 3 × 64 KB read-ahead windows during loads; counters `g_ps1FsRequests/Sectors/ReadUs`) |
 | `ps1/memcard.*` | Memory card save layer over psyqo `MemoryCardFileSystem` (payload header + CRC, Sony names, never formats). **Not used by Nexus**; compiled only for `make MEMCARD_TEST=1` (self-test `ps1/memcard_test.cpp`, run `tools/memcard/selftest.sh`: temp cards, restores `~/.config/pcsx-redux/pcsx.json`). Icons: `make mcicons` from `../Memcard icons/` |
@@ -48,8 +60,10 @@ timeout 60 /Applications/PCSX-Redux.app/Contents/MacOS/PCSX-Redux -run -fastboot
 | `ps1/mdec.cpp`, `ps1/video.cpp` | MDEC/VLC driver (psxpress port, `-O2`) + STR player: heap buffers only while open, budgeted decode-ahead for the game (`PS1VideoService/Decode`) |
 | `RSDKv2/Video.cpp`, `Sprite.cpp` `LoadRSVFile` (PS1) | `LoadVideo`/`NextVideoFrame` → `Intro.str` as a 15-bit VRAM texture surface (`vramDirect15`) |
 | `ps1/gpu_chain.*` | DMA-chained renderer helpers (arena per parity, ≤14-word fragments) |
-| `ps1/cdrom_stream.*` | continuous CD streaming (`CDRomDevice::Action` subclass, ring buffer) |
-| `tools/` | test harness (`run_test.sh`, `frame_capture.sh`, baselines), `rsdkscript` bytecode compiler, FMV tools |
+| `ps1/cdrom_stream.*` | continuous CD streaming (`CDRomDevice::Action` subclass, ring buffer; bounded close, `e25c71f`) |
+| `ps1/irq_guard.*` | re-raises CD / DMA IRQs lost by psyqo's I_STAT acknowledge (`e25c71f`, `../docs/31`) |
+| `ps1/loading.*`, `ps1/loading_icon.h` | loading indicator (spinning Sonic during disc loads, `make icon`; tick re-entry guard) |
+| `tools/` | test harness (`run_test.sh`, `frame_capture.sh`, baselines), `gdbw` + `gdbrelay.py` (gdb 18 relay, `4c054bb`), `rsdkscript` bytecode compiler, FMV tools, `build_assets.py` (`make assets`), `disc/` |
 | `ps1/libc/` | Freestanding libc/C++ shims (EASTL-backed `std::`), must stay first on `-I` |
 | `*.py` (root) | Build-time asset pipeline (`extract_loose`, `convert_tiles`, `convert_fmv`); `make bytecode` runs `tools/rsdkscript`, `make atlas` also `tools/atlas/build_atlas.py` |
 | `ps1/sprite_atlas.*` | per-stage sprite atlas loader (tables + VRAM blocks from `Data/Sprites/Atlas/<Stage>.atl`) |
@@ -59,7 +73,8 @@ timeout 60 /Applications/PCSX-Redux.app/Contents/MacOS/PCSX-Redux -run -fastboot
 
 ## Invariants — don't break these
 - **2 MB RAM.** Check `mipsel-none-elf-size` after every change; ~624 KB heap never used in
-  SSZ (sprites live in VRAM, `GraphicData` is a stub); the intro FMV borrows 235 KB. No per-frame `new`/`malloc`. Grep for PC literals after shrinking any
+  SSZ as of 2026-09 (sprites live in VRAM, `GraphicData` is a stub; re-measure with `g_ps1HeapHeadroom` over GDB);
+  the intro FMV borrows 235 KB. No per-frame `new`/`malloc`. Grep for PC literals after shrinking any
   `#define` (`TILE_COUNT 0x400`, `TILELAYER_CHUNK_W 0x100`, `TILELAYER_CHUNK_H 0x10`,
   `CHUNKTILE_COUNT 0x200*64`, `LAYER_COUNT 4`, `GFXDATA_MAX 0x10` (stub), `SCRIPTDATA_COUNT 0x8000`).
 - **VRAM map**: FB at (0,0) and (0,256) 320×240; master CLUT at (0,240); 4-bit atlas CLUTs in
@@ -97,7 +112,18 @@ timeout 60 /Applications/PCSX-Redux.app/Contents/MacOS/PCSX-Redux -run -fastboot
   Compare shim results with PC values when touching it.
 - Verify with `tools/run_test.sh` (60 fps = `PERF last=1`, `CHAIN overflow=0`) and
   `tools/frame_capture.sh 41` against `tools/baseline/ssz_f41_vram.bin` (both on a `BOOT=SSZ` build).
+  **Warning (2026-10-16):** both scripts still launch the stock app on the shared GDB 3333 (Mania's port) and run
+  `pkill -f PCSX-Redux`, which kills other sessions' emulators: move them to an instance of this port's own with
+  own-PID kills before running them.
   Intro/FMV checks: natural build, checkpoints listed in `../docs/20` (verification tools).
+
+## Public ISO builder
+`../Sonic-Nexus-PS1-ISO-Builder` = the public repo github.com/danielgpinheiro/Sonic-Nexus-PS1-ISO-Builder
+(prebuilt `bin/SonicNexus-PS1.exe` + copies of the pipeline tools; users bring their own `Data.bin`).
+After changing the EXE or any pipeline tool: copy the files over, rerun its acceptance test
+(`../docs/20` "Public ISO builder"), update `bin/README.md` and the README's SHA-256, and add a `CHANGELOG.md`
+entry (newest first; `../docs/29` §14). Never put game data in it; push (to its `origin main`) only when the user
+asks. Head `0d5e2f4`: image `dcfc7db6…`, EXE `42c43854…` from port `daa4c66` (built on nugget `05b9bc30`).
 
 ## Definition of done for a step
 Builds cleanly · fits 2 MB · boots in PCSX-Redux · the feature is verified with evidence
