@@ -72,6 +72,7 @@ tools/memcard/selftest.sh       # memory card self-test on temporary card images
   **[psxavenc](https://codeberg.org/WonderfulToolchain/psxavenc)**: Ben "GreaseMonkey" Russell and Adrian "asie" Siekierka.
 - **[psx-spx](https://psx-spx.consoledev.net/)** hardware documentation: Martin "nocash" Korth and contributors.
 - Loading icon: "Sonic-Spinning" GIF by [SoniczheFan87686](https://tenor.com/en-GB/users/soniczhefan87686).
+- **QA testing:** [juiceala](https://retrogametalk.com/members/juiceala.27541/).
 
 ## License
 
